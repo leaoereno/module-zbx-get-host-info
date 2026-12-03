@@ -12,7 +12,7 @@ Mickael Martin (Cyres).
 | | |
 |---|---|
 | **ID** | `module-zbx-get-host-info` |
-| **Versão** | `7.2.0` |
+| **Versão** | `7.3.0` |
 | **Compatibilidade** | Zabbix 7.0 LTS |
 | **Namespace** | `GetHostInfo` |
 | **Action** | `gethostinfo.view` |
@@ -30,6 +30,10 @@ Mickael Martin (Cyres).
 - Item de menu aparece em **Monitoring/Monitoramento** quando instalado
   sozinho, ou dentro de **SRE → Troubleshooting/Solução de problemas → Ciclo
   de vida do Host**, se o menu SRE já existir (criado por outro módulo).
+- Coluna **Template** nas tabelas de Itens e Triggers, correlacionando cada
+  um ao template que o originou (ou "Direto", se definido no próprio host).
+- Exportação do relatório completo do host em **CSV**, **XLSX**, **HTML** e
+  **PDF** (via diálogo de impressão do navegador).
 
 ## Notas de segurança
 
@@ -73,8 +77,11 @@ module-zbx-get-host-info/
 ├── manifest.json                 # metadados, roteamento (manifest_version 2)
 ├── Module.php                    # CModule — item de menu (try/catch, SRE-aware)
 ├── Lang.php                      # dicionario EN -> PT-BR das strings do modulo
+├── HostInfoCollector.php         # coleta/normalizacao via API, compartilhada entre view e export
+├── HostInfoExporter.php          # geradores de CSV/XLSX/HTML/impressao
 ├── actions/
-│   └── GetHostInfoView.php       # CController — toda a coleta via API
+│   ├── GetHostInfoView.php       # CController — tela (delega coleta ao HostInfoCollector)
+│   └── GetHostInfoExport.php     # CController sem layout — exportacao (CSV/XLSX/HTML/PDF)
 └── views/
     └── gethostinfo.view.php      # render only (escape) + CSS/JS inline
 ```
@@ -84,6 +91,31 @@ array já normalizado; a **view** apenas renderiza. JS/CSS 100% inline — sem
 arquivos `.js`/`.css` estáticos (compatível com F5 BIG-IP, que os bloqueia).
 
 ## Changelog
+
+### 7.3.0
+- Feature: coluna **Template** nas tabelas de Itens e Triggers, mostrando o
+  template que originou cada item/trigger (resolvido via `templateid`,
+  1 nível — o template diretamente linkado ao host, o mesmo que já aparece em
+  "Templates" no card Geral). Itens/triggers definidos diretamente no host
+  mostram o pill **"Direto"**.
+- Feature: exportação do relatório completo do host (Geral, Macros,
+  Inventário, Itens e Triggers) em quatro formatos, via nova action
+  `gethostinfo.export` (sem layout, resposta raw):
+  - **CSV** (UTF-8 com BOM, separador `;` para compatibilidade com Excel
+    PT-BR).
+  - **XLSX** real (OOXML montado à mão via `ZipArchive`, uma aba por seção,
+    sem biblioteca externa).
+  - **HTML** autônomo (arquivo único, sem dependência do Zabbix, para
+    guardar/compartilhar offline).
+  - **PDF**: abre uma página HTML otimizada para impressão numa nova aba e
+    aciona `window.print()` automaticamente — o usuário salva como PDF pelo
+    diálogo do próprio navegador (sem biblioteca de geração de PDF no
+    servidor).
+  - Botões de exportação aparecem na tela, acima dos cards, quando um host é
+    encontrado.
+- Refatoração: lógica de coleta via API extraída do controller da tela para
+  `HostInfoCollector`, reaproveitada pela exportação — o que a tela mostra é
+  sempre o que os arquivos exportados contêm.
 
 ### 7.2.0
 - i18n: módulo passa a acompanhar o idioma escolhido pelo usuário no Zabbix

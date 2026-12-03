@@ -69,6 +69,15 @@ class Lang {
 		'Items' => 'Itens',
 		'Triggers' => 'Gatilhos',
 
+		// --- Exportacao (CSV/XLSX/HTML/PDF) -------------------------------
+		'Export CSV' => 'Exportar CSV',
+		'Export XLSX' => 'Exportar XLSX',
+		'Export HTML' => 'Exportar HTML',
+		'Export PDF' => 'Exportar PDF',
+		'Field' => 'Campo',
+		'Generated at' => 'Gerado em',
+		'No data' => 'Sem dados',
+
 		// --- Card Geral ----------------------------------------------------
 		'Host name' => 'Nome do host',
 		'Display name' => 'Nome de exibição',
@@ -106,6 +115,10 @@ class Lang {
 		'Normal' => 'Normal',
 		'Not supported' => 'Não suportado',
 		'No items' => 'Nenhum item',
+
+		// --- Coluna Template (correlacao item/trigger -> template) ----------
+		'Template' => 'Template',
+		'Direct' => 'Direto',
 
 		// --- Card Triggers --------------------------------------------------
 		'Filter triggers...' => 'Filtrar gatilhos...',

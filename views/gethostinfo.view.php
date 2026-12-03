@@ -18,6 +18,7 @@
  *   array|null   info
  */
 
+use Modules\GetHostInfo\HostInfoCollector;
 use Modules\GetHostInfo\Lang;
 
 if (!function_exists('gethostinfo_e')) {
@@ -26,37 +27,8 @@ if (!function_exists('gethostinfo_e')) {
 	}
 }
 
-/** Labels amigaveis (chave EN -> dicionario Lang) para campos de inventario. */
-$inv_labels = [
-	'type' => 'Type', 'type_full' => 'Type (full)', 'name' => 'Name', 'alias' => 'Alias',
-	'os' => 'OS', 'os_full' => 'OS (full)', 'os_short' => 'OS (short)',
-	'serialno_a' => 'Serial A', 'serialno_b' => 'Serial B', 'tag' => 'Tag',
-	'asset_tag' => 'Asset tag', 'macaddress_a' => 'MAC A', 'macaddress_b' => 'MAC B',
-	'hardware' => 'Hardware', 'hardware_full' => 'Hardware (full)',
-	'software' => 'Software', 'software_full' => 'Software (full)',
-	'software_app_a' => 'Software app A', 'software_app_b' => 'Software app B',
-	'software_app_c' => 'Software app C', 'software_app_d' => 'Software app D',
-	'software_app_e' => 'Software app E', 'contact' => 'Contact', 'location' => 'Location',
-	'location_lat' => 'Latitude', 'location_lon' => 'Longitude', 'notes' => 'Notes',
-	'chassis' => 'Chassis', 'model' => 'Model', 'hw_arch' => 'HW architecture',
-	'vendor' => 'Vendor', 'contract_number' => 'Contract number',
-	'installer_name' => 'Installer', 'deployment_status' => 'Deployment status',
-	'url_a' => 'URL A', 'url_b' => 'URL B', 'url_c' => 'URL C',
-	'host_networks' => 'Host networks', 'host_netmask' => 'Host netmask',
-	'host_router' => 'Host router', 'oob_ip' => 'OOB IP', 'oob_netmask' => 'OOB netmask',
-	'oob_router' => 'OOB router', 'date_hw_purchase' => 'HW purchase date',
-	'date_hw_install' => 'HW install date', 'date_hw_expiry' => 'HW expiry date',
-	'date_hw_decomm' => 'HW decommission date', 'site_address_a' => 'Site address A',
-	'site_address_b' => 'Site address B', 'site_address_c' => 'Site address C',
-	'site_city' => 'Site city', 'site_state' => 'Site state', 'site_country' => 'Site country',
-	'site_zip' => 'Site ZIP', 'site_rack' => 'Site rack', 'site_notes' => 'Site notes',
-	'poc_1_name' => 'POC 1 name', 'poc_1_email' => 'POC 1 email',
-	'poc_1_phone_a' => 'POC 1 phone A', 'poc_1_phone_b' => 'POC 1 phone B',
-	'poc_1_cell' => 'POC 1 cell', 'poc_1_screen' => 'POC 1 screen', 'poc_1_notes' => 'POC 1 notes',
-	'poc_2_name' => 'POC 2 name', 'poc_2_email' => 'POC 2 email',
-	'poc_2_phone_a' => 'POC 2 phone A', 'poc_2_phone_b' => 'POC 2 phone B',
-	'poc_2_cell' => 'POC 2 cell', 'poc_2_screen' => 'POC 2 screen', 'poc_2_notes' => 'POC 2 notes'
-];
+/** Labels amigaveis (chave EN -> dicionario Lang) para campos de inventario — fonte unica, compartilhada com a exportacao (HostInfoCollector). */
+$inv_labels = HostInfoCollector::inventoryLabels();
 
 $search   = (string)($data['search'] ?? '');
 $state    = (string)($data['state'] ?? 'empty');
@@ -107,6 +79,14 @@ $error    = $data['error'] ?? null;
 .ghi .ghi-hosthead h2 { margin: 0; font-size: 20px; font-weight: 700; color: var(--c-text); }
 .ghi .ghi-hosthead .ghi-sub { color: var(--c-muted); font-size: 13px; }
 .ghi .ghi-badges { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+
+/* Toolbar de exportacao (CSV/XLSX/HTML/PDF) */
+.ghi .ghi-export { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 18px; }
+.ghi .ghi-export a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+       border: 1px solid var(--c-border); border-radius: 7px; background: var(--c-card);
+       color: var(--c-text); font-size: 12px; font-weight: 600; text-decoration: none; }
+.ghi .ghi-export a:hover { border-color: var(--c-accent); color: var(--c-accent);
+       background: var(--c-accent-light); }
 
 /* Badges / status pills (canonico) */
 .ghi .badge { display: inline-flex; align-items: center; gap: 3px; padding: 3px 9px;
@@ -275,6 +255,14 @@ $error    = $data['error'] ?? null;
 		</div>
 	</div>
 
+	<?php $export_host = rawurlencode($info['host']); ?>
+	<div class="ghi-export">
+		<a href="zabbix.php?action=gethostinfo.export&amp;type=csv&amp;host=<?= $export_host ?>">⬇ <?= Lang::t('Export CSV') ?></a>
+		<a href="zabbix.php?action=gethostinfo.export&amp;type=xlsx&amp;host=<?= $export_host ?>">⬇ <?= Lang::t('Export XLSX') ?></a>
+		<a href="zabbix.php?action=gethostinfo.export&amp;type=html&amp;host=<?= $export_host ?>">⬇ <?= Lang::t('Export HTML') ?></a>
+		<a href="zabbix.php?action=gethostinfo.export&amp;type=print&amp;host=<?= $export_host ?>" target="_blank" rel="noopener">🖨️ <?= Lang::t('Export PDF') ?></a>
+	</div>
+
 	<div class="ghi-grid">
 
 		<!-- ====== Geral ====== -->
@@ -411,6 +399,7 @@ $error    = $data['error'] ?? null;
 							<th><?= Lang::t('Trends') ?> <span class="arrow">↕</span></th>
 							<th><?= Lang::t('Status') ?> <span class="arrow">↕</span></th>
 							<th><?= Lang::t('State') ?> <span class="arrow">↕</span></th>
+							<th><?= Lang::t('Template') ?> <span class="arrow">↕</span></th>
 							<th data-nosort><?= Lang::t('Triggers') ?></th>
 						</tr></thead>
 						<tbody>
@@ -426,13 +415,16 @@ $error    = $data['error'] ?? null;
 									<?= $it['status'] === 0 ? Lang::t('Enabled') : Lang::t('Disabled') ?></span></td>
 								<td><span class="pill <?= $it['state'] === 0 ? 'green' : 'red' ?>">
 									<?= $it['state'] === 0 ? Lang::t('Normal') : Lang::t('Not supported') ?></span></td>
+								<td><?= $it['template'] !== null
+									? gethostinfo_e($it['template'])
+									: '<span class="pill grey">'.Lang::t('Direct').'</span>' ?></td>
 								<td><?php if ($it['triggers_count'] > 0): ?>
 									<span class="trig-count help" title="<?= gethostinfo_e(implode("\n", $it['triggers_list'])) ?>"><?= (int)$it['triggers_count'] ?></span>
 								<?php else: ?><span class="secret">0</span><?php endif; ?></td>
 							</tr>
 <?php endforeach; ?>
 <?php if (!$info['items']): ?>
-							<tr class="ghi-empty-row"><td colspan="8"><?= Lang::t('No items') ?></td></tr>
+							<tr class="ghi-empty-row"><td colspan="9"><?= Lang::t('No items') ?></td></tr>
 <?php endif; ?>
 						</tbody>
 					</table>
@@ -456,6 +448,7 @@ $error    = $data['error'] ?? null;
 							<th data-nosort><?= Lang::t('Expression (expanded)') ?></th>
 							<th><?= Lang::t('Status') ?> <span class="arrow">↕</span></th>
 							<th><?= Lang::t('State') ?> <span class="arrow">↕</span></th>
+							<th><?= Lang::t('Template') ?> <span class="arrow">↕</span></th>
 						</tr></thead>
 						<tbody>
 <?php foreach ($info['triggers'] as $tr):
@@ -469,10 +462,13 @@ $error    = $data['error'] ?? null;
 									<?= $tr['status'] === 0 ? Lang::t('Enabled') : Lang::t('Disabled') ?></span></td>
 								<td><span class="pill <?= $tr['state'] === 0 ? 'green' : 'red' ?>">
 									<?= $tr['state'] === 0 ? Lang::t('Normal') : Lang::t('Unknown') ?></span></td>
+								<td><?= $tr['template'] !== null
+									? gethostinfo_e($tr['template'])
+									: '<span class="pill grey">'.Lang::t('Direct').'</span>' ?></td>
 							</tr>
 <?php endforeach; ?>
 <?php if (!$info['triggers']): ?>
-							<tr class="ghi-empty-row"><td colspan="5"><?= Lang::t('No triggers') ?></td></tr>
+							<tr class="ghi-empty-row"><td colspan="6"><?= Lang::t('No triggers') ?></td></tr>
 <?php endif; ?>
 						</tbody>
 					</table>
