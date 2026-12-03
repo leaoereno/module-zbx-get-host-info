@@ -98,12 +98,16 @@ $error    = $data['error'] ?? null;
 .ghi .badge-gray { background: #f1f5f9; color: #64748b; }
 .ghi .badge .num { font-weight: 800; }
 
-/* Grid de cards */
+/* Grid de cards (Geral/Macros/Inventario). Fica num container proprio,
+   separado dos cards de largura total (Itens/Triggers, em .ghi-blocks logo
+   abaixo) -- misturar os dois num grid so faz o auto-fit reservar uma
+   coluna "fantasma" vazia na linha de cima sempre que o numero de cards ali
+   e menor que o de colunas que caberiam na tela. */
 .ghi .ghi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-       gap: 16px; }
+       gap: 16px; align-items: start; }
+.ghi .ghi-blocks { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
 .ghi .card { background: var(--c-card); border: 1px solid var(--c-border); border-radius: 10px;
        box-shadow: var(--c-shadow); overflow: hidden; margin: 0; }
-.ghi .card.span-all { grid-column: 1 / -1; }
 .ghi .card > summary { list-style: none; cursor: pointer;
        display: flex; align-items: center; gap: 10px; padding: 12px 18px;
        background: var(--c-bg); border-bottom: 1px solid var(--c-border);
@@ -381,8 +385,17 @@ $error    = $data['error'] ?? null;
 			</div>
 		</details>
 
+	</div><!-- /ghi-grid -->
+
+	<!-- Itens/Triggers ficam fora do ghi-grid: largura total, sem depender de
+	     uma coluna "fantasma" que o grid-template-columns: auto-fit reserva
+	     quando um item com grid-column: 1/-1 convive na mesma grid com os
+	     3 cards de cima (isso deixava uma coluna vazia a direita do
+	     Inventario em telas largas). -->
+	<div class="ghi-blocks">
+
 		<!-- ====== Itens ====== -->
-		<details class="card span-all" open>
+		<details class="card" open>
 			<summary><?= Lang::t('Items') ?><span class="count-pill"><?= count($info['items']) ?></span></summary>
 			<div class="card-body">
 				<div class="ghi-toolbar">
@@ -433,7 +446,7 @@ $error    = $data['error'] ?? null;
 		</details>
 
 		<!-- ====== Triggers ====== -->
-		<details class="card span-all" open>
+		<details class="card" open>
 			<summary><?= Lang::t('Triggers') ?><span class="count-pill"><?= count($info['triggers']) ?></span></summary>
 			<div class="card-body">
 				<div class="ghi-toolbar">
@@ -476,7 +489,7 @@ $error    = $data['error'] ?? null;
 			</div>
 		</details>
 
-	</div><!-- /ghi-grid -->
+	</div><!-- /ghi-blocks -->
 <?php endif; ?>
 </div><!-- /ghi -->
 
