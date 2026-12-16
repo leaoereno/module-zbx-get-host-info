@@ -189,13 +189,16 @@ $error    = $data['error'] ?? null;
 <?php
 	// Autocomplete de host: live, min. 3 caracteres, com highlight (JS no fim do arquivo).
 	// Lista de hosts visiveis ao usuario viaja como JSON no atributo data-hosts.
+	// NAO escapar aqui: o CTag do Zabbix ja faz htmlspecialchars() do valor do
+	// atributo ao renderizar -- escapar de novo resulta em &quot; -> &amp;quot;
+	// (double-encoding) e o JSON.parse() no JS falha silenciosamente.
 	$host_box = (new CTextBox('host', $search))
 		->setId('ghi-host')
 		->setAttribute('placeholder', Lang::t('Technical name or display name...'))
 		->setAttribute('autocomplete', 'off')
-		->setAttribute('data-hosts', gethostinfo_e(json_encode(
+		->setAttribute('data-hosts', json_encode(
 			array_values($datalist), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
-		)));
+		));
 
 	$host_wrap = (new CDiv([
 			$host_box,
