@@ -60,6 +60,18 @@ $error    = $data['error'] ?? null;
 .ghi .ghi-searchbar label { font-weight: 600; color: var(--c-text); }
 .ghi .ghi-searchbar input[type="text"] { min-width: 320px; }
 
+/* Autocomplete de host: dropdown custom (live, min. 3 letras, com highlight) */
+.ghi .ghi-host-wrap { position: relative; display: inline-block; }
+.ghi .ghi-suggest { display: none; position: absolute; top: 100%; left: 0; right: 0;
+       margin-top: 4px; background: var(--c-card); border: 1px solid var(--c-border);
+       border-radius: 8px; box-shadow: var(--c-shadow-md); max-height: 260px;
+       overflow-y: auto; z-index: 50; }
+.ghi .ghi-suggest.is-open { display: block; }
+.ghi .ghi-suggest-item { padding: 7px 12px; font-size: 13px; color: var(--c-text); cursor: pointer; }
+.ghi .ghi-suggest-item:hover, .ghi .ghi-suggest-item.is-active { background: var(--c-accent-light); }
+.ghi .ghi-suggest-item mark.ghi-suggest-hl { background: #fff3a3; color: var(--c-accent-hover);
+       font-weight: 700; border-radius: 2px; padding: 0 1px; }
+
 /* Empty / warning / error states (componente .empty canonico) */
 .ghi .empty { padding: 44px 20px; text-align: center; background: var(--c-card);
        border: 1px solid var(--c-border); border-radius: 10px; box-shadow: var(--c-shadow); }
@@ -175,18 +187,20 @@ $error    = $data['error'] ?? null;
 <div class="ghi-title">📋 <?= Lang::t('Host info (read-only)') ?></div>
 
 <?php
-	// Datalist (autocomplete) com todos os hosts visiveis ao usuario.
-	$datalist_options = '';
-	foreach ($datalist as $name) {
-		$datalist_options .= '<option value="'.gethostinfo_e($name).'"></option>';
-	}
-
-	// Controles NATIVOS do Zabbix -> herdam exibicao/cor/foco do tema.
+	// Autocomplete de host: live, min. 3 caracteres, com highlight (JS no fim do arquivo).
+	// Lista de hosts visiveis ao usuario viaja como JSON no atributo data-hosts.
 	$host_box = (new CTextBox('host', $search))
 		->setId('ghi-host')
-		->setAttribute('list', 'ghi-hostlist')
 		->setAttribute('placeholder', Lang::t('Technical name or display name...'))
-		->setAttribute('autocomplete', 'off');
+		->setAttribute('autocomplete', 'off')
+		->setAttribute('data-hosts', gethostinfo_e(json_encode(
+			array_values($datalist), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+		)));
+
+	$host_wrap = (new CDiv([
+			$host_box,
+			(new CDiv())->setId('ghi-host-suggest')->addClass('ghi-suggest')
+		]))->addClass('ghi-host-wrap');
 
 	$search_form = (new CForm('get', 'zabbix.php'))
 		->cleanItems()
@@ -194,15 +208,13 @@ $error    = $data['error'] ?? null;
 		->addItem(
 			(new CDiv([
 				new CLabel(Lang::t('Host'), 'ghi-host'),
-				$host_box,
+				$host_wrap,
 				new CSubmit('', Lang::t('Search host'))
 			]))->addClass('ghi-searchbar')
 		);
 
 	$search_form->show();
 ?>
-	<datalist id="ghi-hostlist"><?= $datalist_options ?></datalist>
-
 
 <?php if ($state === 'error'): ?>
 	<div class="empty err">
@@ -501,6 +513,79 @@ $error    = $data['error'] ?? null;
 
 	// Escopo .ghi (unico container renderizado por esta view).
 	var scope = document.querySelector('.ghi') || document;
+
+	// ---- Autocomplete de host (live, min. 3 caracteres, com highlight) ----
+	(function () {
+		var MIN_CHARS = 3;
+		var MAX_RESULTS = 20;
+
+		var hostInput = document.getElementById('ghi-host');
+		if (!hostInput) return;
+
+		var hostForm = hostInput.closest('form');
+		var suggestBox = document.getElementById('ghi-host-suggest');
+		var hostNames = [];
+		try { hostNames = JSON.parse(hostInput.getAttribute('data-hosts') || '[]'); }
+		catch (e) { hostNames = []; }
+
+		function hideSuggestions() {
+			suggestBox.innerHTML = '';
+			suggestBox.classList.remove('is-open');
+		}
+
+		function renderSuggestions(matches, query) {
+			suggestBox.innerHTML = '';
+			if (!matches.length) { hideSuggestions(); return; }
+
+			var ql = query.toLowerCase();
+			matches.forEach(function (name) {
+				var item = document.createElement('div');
+				item.className = 'ghi-suggest-item';
+				item.setAttribute('role', 'option');
+
+				var idx = name.toLowerCase().indexOf(ql);
+				if (idx === -1) {
+					item.textContent = name;
+				} else {
+					item.appendChild(document.createTextNode(name.slice(0, idx)));
+					var mark = document.createElement('mark');
+					mark.className = 'ghi-suggest-hl';
+					mark.textContent = name.slice(idx, idx + ql.length);
+					item.appendChild(mark);
+					item.appendChild(document.createTextNode(name.slice(idx + ql.length)));
+				}
+
+				item.addEventListener('mousedown', function (e) {
+					e.preventDefault(); // evita o blur fechar a lista antes do clique
+					hostInput.value = name;
+					hideSuggestions();
+					if (hostForm) hostForm.submit();
+				});
+
+				suggestBox.appendChild(item);
+			});
+			suggestBox.classList.add('is-open');
+		}
+
+		hostInput.addEventListener('input', function () {
+			var q = hostInput.value.trim();
+			if (q.length < MIN_CHARS) { hideSuggestions(); return; }
+
+			var ql = q.toLowerCase();
+			var matches = hostNames
+				.filter(function (h) { return h.toLowerCase().indexOf(ql) !== -1; })
+				.slice(0, MAX_RESULTS);
+			renderSuggestions(matches, q);
+		});
+
+		hostInput.addEventListener('keydown', function (e) {
+			if (e.key === 'Escape') hideSuggestions();
+		});
+
+		document.addEventListener('click', function (e) {
+			if (e.target !== hostInput && !suggestBox.contains(e.target)) hideSuggestions();
+		});
+	})();
 
 	// ---- Filtro por tabela ----
 	scope.querySelectorAll('.ghi-filter').forEach(function (inp) {
