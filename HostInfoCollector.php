@@ -14,14 +14,8 @@ namespace Modules\GetHostInfo;
  */
 class HostInfoCollector {
 
-	/**
-	 * Limite de seguranca para o <datalist> de autocomplete. Em ambientes com
-	 * dezenas de milhares de hosts, carregar a lista inteira em toda
-	 * requisicao infla o HTML desnecessariamente; acima do limite a busca
-	 * exata (input livre) continua funcionando normalmente, so o
-	 * autocomplete fica incompleto.
-	 */
-	private const DATALIST_LIMIT = 3000;
+	/** Quantidade maxima de sugestoes retornadas pelo autocomplete (ver searchHosts()). */
+	private const AUTOCOMPLETE_LIMIT = 20;
 
 	/**
 	 * Nomes e cores de severidade padrao do Zabbix (fallback quando
@@ -71,19 +65,37 @@ class HostInfoCollector {
 	}
 
 	/**
-	 * Lista de nomes para o autocomplete (host tecnico + display name).
+	 * Busca hosts (nome tecnico OU display name) contendo $term, sob demanda.
+	 *
+	 * Substitui a antiga pre-carga de ate 3000 nomes ordenados alfabeticamente:
+	 * com muitos hosts, o corte alfabetico excluia da lista qualquer host cujo
+	 * nome tecnico viesse depois do limite (ex.: termo "pam" nunca encontrava
+	 * os hosts de "pamcary" porque eles ficavam fora dos primeiros N
+	 * alfabeticos) — e o autocomplete so acertava, por coincidencia, hosts com
+	 * o termo no meio de nomes que sobraram dentro do corte. Buscando direto
+	 * na API a cada termo digitado, nao existe mais corte: qualquer host que
+	 * contenha o termo aparece, nao importa onde cairia na ordenacao global.
+	 *
+	 * @return string[] nomes (tecnico e/ou display) que contem $term, deduplicados
 	 */
-	public function getHostsDatalist(): array {
+	public function searchHosts(string $term, int $limit = self::AUTOCOMPLETE_LIMIT): array {
 		$hosts = \API::Host()->get([
-			'output'    => ['host', 'name'],
-			'sortfield' => 'host',
-			'limit'     => self::DATALIST_LIMIT
+			'output'      => ['host', 'name'],
+			'search'      => ['host' => $term, 'name' => $term],
+			'searchByAny' => true,
+			'sortfield'   => 'host',
+			// Folga sobre $limit: um host pode bater so em 'host' OU so em
+			// 'name', entao o filtro abaixo pode descartar uma das duas
+			// colunas por linha retornada pela API.
+			'limit'       => $limit * 2
 		]);
 
 		$names = [];
 		foreach ($hosts as $h) {
-			$names[] = $h['host'];
-			if (!empty($h['name']) && $h['name'] !== $h['host']) {
+			if (mb_stripos($h['host'], $term) !== false) {
+				$names[] = $h['host'];
+			}
+			if (!empty($h['name']) && $h['name'] !== $h['host'] && mb_stripos($h['name'], $term) !== false) {
 				$names[] = $h['name'];
 			}
 		}
@@ -91,7 +103,7 @@ class HostInfoCollector {
 		$names = array_values(array_unique($names));
 		sort($names, SORT_NATURAL | SORT_FLAG_CASE);
 
-		return $names;
+		return array_slice($names, 0, $limit);
 	}
 
 	/**

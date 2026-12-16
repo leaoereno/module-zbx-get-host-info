@@ -11,7 +11,6 @@
  *
  * $data:
  *   string       search
- *   array        hosts_datalist
  *   string       state         empty|none|multiple|found|error
  *   int          match_count   (quando state=multiple)
  *   string|null  error         (quando state=error)
@@ -30,11 +29,10 @@ if (!function_exists('gethostinfo_e')) {
 /** Labels amigaveis (chave EN -> dicionario Lang) para campos de inventario — fonte unica, compartilhada com a exportacao (HostInfoCollector). */
 $inv_labels = HostInfoCollector::inventoryLabels();
 
-$search   = (string)($data['search'] ?? '');
-$state    = (string)($data['state'] ?? 'empty');
-$datalist = $data['hosts_datalist'] ?? [];
-$info     = $data['info'] ?? null;
-$error    = $data['error'] ?? null;
+$search = (string)($data['search'] ?? '');
+$state  = (string)($data['state'] ?? 'empty');
+$info   = $data['info'] ?? null;
+$error  = $data['error'] ?? null;
 ?>
 <style>
 /* ====== Get Host Info — tokens canonicos do design system, escopo .ghi ====== */
@@ -187,18 +185,14 @@ $error    = $data['error'] ?? null;
 <div class="ghi-title">📋 <?= Lang::t('Host info (read-only)') ?></div>
 
 <?php
-	// Autocomplete de host: live, min. 3 caracteres, com highlight (JS no fim do arquivo).
-	// Lista de hosts visiveis ao usuario viaja como JSON no atributo data-hosts.
-	// NAO escapar aqui: o CTag do Zabbix ja faz htmlspecialchars() do valor do
-	// atributo ao renderizar -- escapar de novo resulta em &quot; -> &amp;quot;
-	// (double-encoding) e o JSON.parse() no JS falha silenciosamente.
+	// Autocomplete de host: live, min. 3 caracteres, com highlight (JS no fim
+	// do arquivo). Busca via AJAX em gethostinfo.autocomplete a cada termo
+	// digitado -- sem lista pre-carregada no HTML, entao sem corte alfabetico
+	// (ver HostInfoCollector::searchHosts() para o motivo dessa escolha).
 	$host_box = (new CTextBox('host', $search))
 		->setId('ghi-host')
 		->setAttribute('placeholder', Lang::t('Technical name or display name...'))
-		->setAttribute('autocomplete', 'off')
-		->setAttribute('data-hosts', json_encode(
-			array_values($datalist), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
-		));
+		->setAttribute('autocomplete', 'off');
 
 	$host_wrap = (new CDiv([
 			$host_box,
@@ -518,18 +512,20 @@ $error    = $data['error'] ?? null;
 	var scope = document.querySelector('.ghi') || document;
 
 	// ---- Autocomplete de host (live, min. 3 caracteres, com highlight) ----
+	// Busca no servidor via AJAX (gethostinfo.autocomplete) em vez de filtrar
+	// uma lista pre-carregada: sem isso, hosts fora de um corte alfabetico
+	// arbitrario nunca apareciam como sugestao (ver HostInfoCollector::searchHosts()).
 	(function () {
 		var MIN_CHARS = 3;
-		var MAX_RESULTS = 20;
+		var DEBOUNCE_MS = 250;
 
 		var hostInput = document.getElementById('ghi-host');
 		if (!hostInput) return;
 
 		var hostForm = hostInput.closest('form');
 		var suggestBox = document.getElementById('ghi-host-suggest');
-		var hostNames = [];
-		try { hostNames = JSON.parse(hostInput.getAttribute('data-hosts') || '[]'); }
-		catch (e) { hostNames = []; }
+		var debounceTimer = null;
+		var requestSeq = 0;
 
 		function hideSuggestions() {
 			suggestBox.innerHTML = '';
@@ -570,15 +566,27 @@ $error    = $data['error'] ?? null;
 			suggestBox.classList.add('is-open');
 		}
 
+		function fetchMatches(query) {
+			var seq = ++requestSeq;
+
+			fetch('zabbix.php?action=gethostinfo.autocomplete&term=' + encodeURIComponent(query), {
+				headers: { 'X-Requested-With': 'XMLHttpRequest' }
+			})
+				.then(function (r) { return r.json(); })
+				.then(function (data) {
+					if (seq !== requestSeq) return; // resposta de um termo ja superado: ignora
+					renderSuggestions(data.matches || [], query);
+				})
+				.catch(function () { /* falha de rede: autocomplete e cosmetico, ignora */ });
+		}
+
 		hostInput.addEventListener('input', function () {
 			var q = hostInput.value.trim();
+			clearTimeout(debounceTimer);
+
 			if (q.length < MIN_CHARS) { hideSuggestions(); return; }
 
-			var ql = q.toLowerCase();
-			var matches = hostNames
-				.filter(function (h) { return h.toLowerCase().indexOf(ql) !== -1; })
-				.slice(0, MAX_RESULTS);
-			renderSuggestions(matches, q);
+			debounceTimer = setTimeout(function () { fetchMatches(q); }, DEBOUNCE_MS);
 		});
 
 		hostInput.addEventListener('keydown', function (e) {

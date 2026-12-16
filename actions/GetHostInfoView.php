@@ -51,21 +51,11 @@ class GetHostInfoView extends CAction {
 		$collector = new HostInfoCollector();
 
 		$data = [
-			'search'         => $search,
-			'hosts_datalist' => [],
-			'state'          => 'empty',   // empty | multiple | none | found | error
-			'info'           => null,
-			'error'          => null
+			'search' => $search,
+			'state'  => 'empty',   // empty | multiple | none | found | error
+			'info'   => null,
+			'error'  => null
 		];
-
-		// A lista de autocomplete e cosmetica: se falhar, a busca continua
-		// funcionando normalmente, so perde a sugestao de nomes.
-		try {
-			$data['hosts_datalist'] = $collector->getHostsDatalist();
-		}
-		catch (\Throwable $e) {
-			$data['hosts_datalist'] = [];
-		}
 
 		if ($search === '') {
 			$this->respond($data);
